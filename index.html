@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>日常小账本：待办与记账</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{
+  --bg:#F2F5F3; --card:#FFFFFF; --ink:#17302B; --sub:#6B7F7A; --line:#DDE5E1;
+  --pri:#0F766E; --pri-ink:#FFFFFF; --out:#D9482B; --in:#0F766E; --chip:#E6EEEA;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#101A18; --card:#182623; --ink:#E6F0ED; --sub:#8FA39E; --line:#263733;
+    --pri:#3DBFB2; --pri-ink:#0B1513; --out:#F0795C; --in:#3DBFB2; --chip:#213330;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#101A18; --card:#182623; --ink:#E6F0ED; --sub:#8FA39E; --line:#263733;
+  --pri:#3DBFB2; --pri-ink:#0B1513; --out:#F0795C; --in:#3DBFB2; --chip:#213330;
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.5 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  -webkit-tap-highlight-color:transparent}
+.app{max-width:480px;margin:0 auto;padding:20px 16px 40px}
+header h1{margin:0;font-size:15px;font-weight:500;color:var(--sub)}
+.hero{display:flex;gap:12px;align-items:flex-end;margin:10px 0 18px}
+.hero .big{flex:1}
+.hero .num{font-size:56px;line-height:1;font-weight:700;letter-spacing:-1px}
+.hero .lbl{font-size:14px;color:var(--sub);margin-top:4px}
+.hero .side{text-align:right}
+.hero .side .num{font-size:26px;letter-spacing:0;color:var(--out)}
+.tabs{display:flex;background:var(--chip);border-radius:12px;padding:4px;margin-bottom:16px}
+.tabs button{flex:1;border:0;background:none;color:var(--sub);font:inherit;font-weight:600;padding:9px 0;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.row{display:flex;gap:8px}
+input[type=text],input[type=number]{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+.btn{border:0;background:var(--pri);color:var(--pri-ink);font:inherit;font-weight:600;padding:0 18px;border-radius:10px;cursor:pointer}
+.filters{display:flex;gap:8px;margin:14px 0 6px}
+.chip{border:0;background:var(--chip);color:var(--sub);font:inherit;font-size:14px;padding:5px 12px;border-radius:99px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--pri);color:var(--pri-ink)}
+ul{list-style:none;margin:0;padding:0}
+.todo{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.todo .ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--sub);background:none;flex:none;cursor:pointer;display:grid;place-items:center;color:var(--pri-ink);font-size:14px;padding:0}
+.todo.done .ck{background:var(--pri);border-color:var(--pri)}
+.todo .t{flex:1;word-break:break-all}
+.todo.done .t{color:var(--sub);text-decoration:line-through}
+.x{border:0;background:none;color:var(--sub);font-size:20px;line-height:1;cursor:pointer;padding:4px 6px}
+.empty{color:var(--sub);text-align:center;padding:36px 0;font-size:14px}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-radius:14px;padding:14px 8px;text-align:center;margin-bottom:14px}
+.sum b{display:block;font-size:19px}
+.sum span{font-size:13px;color:var(--sub)}
+.seg{display:flex;gap:8px;margin-bottom:10px}
+.cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;margin-bottom:2px}
+.cats .chip{white-space:nowrap}
+.day{font-size:13px;color:var(--sub);margin:16px 0 2px}
+.bill{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.bill .c{flex:1;min-width:0}
+.bill .c small{display:block;color:var(--sub);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bill .a{font-weight:700;font-variant-numeric:tabular-nums}
+.a.out{color:var(--out)} .a.in{color:var(--in)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="app">
+  <header><h1 id="date"></h1></header>
+  <section class="hero" aria-live="polite">
+    <div class="big"><div class="num" id="left">0</div><div class="lbl">件事还没做</div></div>
+    <div class="side"><div class="num" id="spent">¥0</div><div class="lbl">本月支出</div></div>
+  </section>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tab-todo" aria-selected="true">待办</button>
+    <button role="tab" id="tab-bill" aria-selected="false">记账</button>
+  </div>
+
+  <main id="pane-todo">
+    <div class="row">
+      <input type="text" id="todoIn" placeholder="添加一件要做的事" maxlength="60" enterkeyhint="done">
+      <button class="btn" id="todoAdd">添加</button>
+    </div>
+    <div class="filters">
+      <button class="chip" data-f="all" aria-pressed="true">全部</button>
+      <button class="chip" data-f="open" aria-pressed="false">未完成</button>
+    </div>
+    <ul id="todoList"></ul>
+  </main>
+
+  <main id="pane-bill" hidden>
+    <div class="sum">
+      <div><b id="sOut">0</b><span>支出</span></div>
+      <div><b id="sIn">0</b><span>收入</span></div>
+      <div><b id="sBal">0</b><span>结余</span></div>
+    </div>
+    <div class="seg">
+      <button class="chip" data-type="out" aria-pressed="true">支出</button>
+      <button class="chip" data-type="in" aria-pressed="false">收入</button>
+    </div>
+    <div class="cats" id="cats"></div>
+    <div class="row" style="margin-bottom:8px">
+      <input type="number" id="amt" inputmode="decimal" placeholder="金额" min="0" step="0.01">
+      <input type="text" id="note" placeholder="备注（可选）" maxlength="30">
+    </div>
+    <button class="btn" id="billAdd" style="width:100%;padding:12px">记一笔</button>
+    <div id="billList"></div>
+  </main>
+</div>
+
+<script>
+(function(){
+  var K='daily-notes-v1';
+  var S={todos:[],bills:[]};
+  try{var raw=localStorage.getItem(K);if(raw){var p=JSON.parse(raw);if(p&&p.todos&&p.bills)S=p;}}catch(e){}
+  function save(){try{localStorage.setItem(K,JSON.stringify(S));}catch(e){}}
+  function $(id){return document.getElementById(id);}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+  function money(n){return (Math.round(n*100)/100).toLocaleString('zh-CN');}
+  function dkey(d){var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(x<10?'0':'')+x;}
+
+  var CATS={out:['餐饮','交通','购物','日用','娱乐','其他'],in:['工资','奖金','红包','其他']};
+  var filter='all',type='out',cat='餐饮';
+
+  var now=new Date();
+  $('date').textContent=(now.getMonth()+1)+'月'+now.getDate()+'日 '+'周'+'日一二三四五六'[now.getDay()];
+
+  function monthBills(){
+    var pre=dkey(now).slice(0,7);
+    return S.bills.filter(function(b){return b.d.slice(0,7)===pre;});
+  }
+  function renderHero(){
+    $('left').textContent=S.todos.filter(function(t){return !t.done;}).length;
+    var o=0;monthBills().forEach(function(b){if(b.type==='out')o+=b.amt;});
+    $('spent').textContent='¥'+money(o);
+  }
+  function renderTodos(){
+    var list=S.todos.filter(function(t){return filter==='all'||!t.done;});
+    $('todoList').innerHTML=list.length?list.map(function(t){
+      return '<li class="todo'+(t.done?' done':'')+'" data-id="'+t.id+'">'+
+        '<button class="ck" data-a="tog" aria-label="切换完成状态">'+(t.done?'✓':'')+'</button>'+
+        '<span class="t">'+esc(t.t)+'</span>'+
+        '<button class="x" data-a="del" aria-label="删除">×</button></li>';
+    }).join(''):'<li class="empty">'+(filter==='open'?'都做完了，休息一下吧':'还没有待办，写下第一件事')+'</li>';
+    renderHero();
+  }
+  function renderCats(){
+    $('cats').innerHTML=CATS[type].map(function(c){
+      return '<button class="chip" data-c="'+c+'" aria-pressed="'+(c===cat)+'">'+c+'</button>';
+    }).join('');
+  }
+  function renderBills(){
+    var mb=monthBills(),o=0,i=0;
+    mb.forEach(function(b){if(b.type==='out')o+=b.amt;else i+=b.amt;});
+    $('sOut').textContent=money(o);$('sIn').textContent=money(i);$('sBal').textContent=money(i-o);
+    var sorted=S.bills.slice().sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:(a.ts<b.ts?1:-1);});
+    if(!sorted.length){$('billList').innerHTML='<div class="empty">还没有账目，输入金额后点“记一笔”</div>';renderHero();return;}
+    var html='',last='';
+    sorted.forEach(function(b){
+      if(b.d!==last){last=b.d;html+='<div class="day">'+b.d.slice(5).replace('-','月')+'日</div>';}
+      html+='<div class="bill" data-id="'+b.id+'"><div class="c">'+esc(b.cat)+(b.note?'<small>'+esc(b.note)+'</small>':'')+'</div>'+
+        '<span class="a '+b.type+'">'+(b.type==='out'?'-':'+')+money(b.amt)+'</span>'+
+        '<button class="x" data-a="delb" aria-label="删除">×</button></div>';
+    });
+    $('billList').innerHTML=html;renderHero();
+  }
+
+  function addTodo(){
+    var v=$('todoIn').value.trim();if(!v)return;
+    S.todos.unshift({id:uid(),t:v,done:false});$('todoIn').value='';save();renderTodos();
+  }
+  $('todoAdd').onclick=addTodo;
+  $('todoIn').onkeydown=function(e){if(e.key==='Enter')addTodo();};
+  $('todoList').onclick=function(e){
+    var b=e.target.closest('button');if(!b)return;
+    var li=b.closest('li');var id=li&&li.dataset.id;
+    if(b.dataset.a==='tog'){S.todos.forEach(function(t){if(t.id===id)t.done=!t.done;});}
+    else if(b.dataset.a==='del'){S.todos=S.todos.filter(function(t){return t.id!==id;});}
+    else return;
+    save();renderTodos();
+  };
+  document.querySelectorAll('[data-f]').forEach(function(b){
+    b.onclick=function(){
+      filter=b.dataset.f;
+      document.querySelectorAll('[data-f]').forEach(function(x){x.setAttribute('aria-pressed',x===b);});
+      renderTodos();
+    };
+  });
+
+  document.querySelectorAll('[data-type]').forEach(function(b){
+    b.onclick=function(){
+      type=b.dataset.type;cat=CATS[type][0];
+      document.querySelectorAll('[data-type]').forEach(function(x){x.setAttribute('aria-pressed',x===b);});
+      renderCats();
+    };
+  });
+  $('cats').onclick=function(e){
+    var b=e.target.closest('[data-c]');if(!b)return;cat=b.dataset.c;renderCats();
+  };
+  $('billAdd').onclick=function(){
+    var a=parseFloat($('amt').value);
+    if(!(a>0)){$('amt').focus();return;}
+    S.bills.push({id:uid(),type:type,amt:a,cat:cat,note:$('note').value.trim(),d:dkey(new Date()),ts:Date.now()});
+    $('amt').value='';$('note').value='';save();renderBills();
+  };
+  $('billList').onclick=function(e){
+    var b=e.target.closest('[data-a="delb"]');if(!b)return;
+    var id=b.closest('.bill').dataset.id;
+    S.bills=S.bills.filter(function(x){return x.id!==id;});save();renderBills();
+  };
+
+  function show(which){
+    var t=which==='todo';
+    $('pane-todo').hidden=!t;$('pane-bill').hidden=t;
+    $('tab-todo').setAttribute('aria-selected',t);$('tab-bill').setAttribute('aria-selected',!t);
+  }
+  $('tab-todo').onclick=function(){show('todo');};
+  $('tab-bill').onclick=function(){show('bill');};
+
+  renderCats();renderTodos();renderBills();
+})();
+</script>
+</body>
+</html>
